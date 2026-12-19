@@ -314,7 +314,7 @@
       : '<a class="btn btn-small btn-light" href="login.html" data-i18n="auth.login"></a>';
     header.innerHTML =
       '<div class="container header-inner">' +
-        '<a class="logo" href="index.html">Jadval</a>' +
+        '<a class="logo" href="index.html"><span class="logo-name">Jadval</span><span class="logo-by">by Error404</span></a>' +
         '<nav class="menu">' +
           '<a href="index.html" class="' + (page === "schedule" ? "active" : "") + '" data-i18n="nav.schedule"></a>' +
           '<a href="customize.html" class="' + (page === "customize" ? "active" : "") + '" data-i18n="nav.customize"></a>' +
