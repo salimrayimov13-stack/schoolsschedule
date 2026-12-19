@@ -1,0 +1,4 @@
+# netlify.toml — настройки сайта «Jadval»
+[build]
+  publish = "public"
+  functions = "netlify/functions"

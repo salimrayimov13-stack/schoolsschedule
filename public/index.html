@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jadval</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</head>
+<body data-page="schedule">
+
+  <header id="site-header" class="site-header"></header>
+
+  <main>
+    <div class="container page stagger">
+      <h1 class="page-title" data-i18n="schedule.title"></h1>
+      <p class="page-subtitle" data-i18n="schedule.subtitle"></p>
+
+      <section class="panel controls">
+        <div class="field">
+          <label for="grade-select" data-i18n="label.grade"></label>
+          <select id="grade-select"></select>
+        </div>
+        <div class="field">
+          <label for="class-select" data-i18n="label.class"></label>
+          <select id="class-select" disabled></select>
+        </div>
+      </section>
+
+      <section id="schedule-out" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+
+</body>
+</html>

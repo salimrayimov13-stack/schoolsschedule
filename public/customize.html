@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jadval — Moslashtirish</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js"></script>
+</head>
+<body data-page="customize">
+
+  <header id="site-header" class="site-header"></header>
+
+  <main>
+    <div class="container page">
+      <h1 class="page-title" data-i18n="customize.title"></h1>
+      <p class="page-subtitle" data-i18n="customize.subtitle"></p>
+
+      <div id="custom-box" class="stagger">
+        <section class="panel">
+          <h2 data-i18n="theme.title"></h2>
+          <div id="theme-options" class="option-grid"></div>
+        </section>
+
+        <section class="panel">
+          <h2 data-i18n="accent.title"></h2>
+          <p class="muted" style="margin-bottom: 12px;" data-i18n="accent.note"></p>
+          <div id="accent-options" class="swatches"></div>
+        </section>
+
+        <section class="panel">
+          <h2 data-i18n="lang.title"></h2>
+          <div id="lang-options" class="option-grid"></div>
+        </section>
+
+        <p id="save-note" class="notice"></p>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+
+</body>
+</html>
