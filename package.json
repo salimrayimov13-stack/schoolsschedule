@@ -1,10 +1,11 @@
 {
   "name": "jadval",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Jadval: school timetable with accounts (Netlify Functions + Netlify Database)",
   "dependencies": {
-    "@netlify/database": "latest"
+    "@netlify/database": "latest",
+    "nodemailer": "^6.9.0"
   }
 }

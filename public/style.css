@@ -1,49 +1,53 @@
-/* style.css — «Jadval»: светлая/тёмная тема, цвета, анимации */
+/* style.css — «Jadval»: светлая/тёмная тема, насыщенные цвета, анимации */
 
 /* =========================================================
    Переменные. По умолчанию: светлая тема, синий цвет
    ========================================================= */
 :root {
-  --bg: #f4f6fb;
+  --bg: #f3f5fb;
   --card: #ffffff;
-  --border: #dfe4ef;
-  --text: #1f2937;
-  --muted: #6b7280;
-  --primary: #3b5bdb;
-  --heading: #2f4ac0;
-  --soft: #e8edff;
-  --header-bg: #3b5bdb;
+  --border: #dde3f0;
+  --text: #1b2333;
+  --muted: #64708a;
+  --primary: #2563eb;
+  --heading: #1d4ed8;
+  --soft: #dbeafe;
+  --header-bg: #2563eb;
   --on-primary: #ffffff;
-  --danger: #e03131;
+  --danger: #dc2626;
   --radius: 14px;
   --shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
   color-scheme: light;
 }
 
-/* ----- Светлая тема: цвета ----- */
-:root[data-accent="red"]    { --primary: #e03131; --heading: #c92a2a; --soft: #ffe8e8; --header-bg: #e03131; }
-:root[data-accent="green"]  { --primary: #2f9e44; --heading: #237a34; --soft: #e6f7ea; --header-bg: #2f9e44; }
-:root[data-accent="purple"] { --primary: #7048e8; --heading: #5b38c4; --soft: #efe9ff; --header-bg: #7048e8; }
-:root[data-accent="orange"] { --primary: #f76707; --heading: #d9480f; --soft: #fff0e3; --header-bg: #f76707; }
-:root[data-accent="teal"]   { --primary: #0c8599; --heading: #0a6a7a; --soft: #e0f7fa; --header-bg: #0c8599; }
+/* ----- Светлая тема: яркие чистые цвета ----- */
+:root[data-accent="red"]    { --primary: #dc2626; --heading: #b91c1c; --soft: #fee2e2; --header-bg: #dc2626; }
+:root[data-accent="green"]  { --primary: #16a34a; --heading: #15803d; --soft: #dcfce7; --header-bg: #16a34a; }
+:root[data-accent="purple"] { --primary: #7c3aed; --heading: #6d28d9; --soft: #ede9fe; --header-bg: #7c3aed; }
+:root[data-accent="orange"] { --primary: #ea580c; --heading: #c2410c; --soft: #ffedd5; --header-bg: #ea580c; }
+:root[data-accent="teal"]   { --primary: #0d9488; --heading: #0f766e; --soft: #ccfbf1; --header-bg: #0d9488; }
 
-/* ----- Тёмная тема ----- */
+/* ----- Тёмная тема: нейтральный тёмный фон + яркий цвет (без «грязных» коричневых оттенков) ----- */
 :root[data-theme="dark"] {
-  --text: #e5e7eb;
-  --muted: #9ca3af;
-  --on-primary: #0b1020;
+  --text: #eef0f6;
+  --muted: #9aa3b8;
+  --on-primary: #0a0a10;
   --danger: #ff6b6b;
-  --shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  --shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+  --bg: color-mix(in srgb, var(--primary) 5%, #0a0a0f);
+  --card: color-mix(in srgb, var(--primary) 7%, #15151c);
+  --border: color-mix(in srgb, var(--primary) 24%, #22222c);
+  --soft: color-mix(in srgb, var(--primary) 22%, #15151c);
   color-scheme: dark;
 }
 
-/* Тёмная тема: каждый цвет даёт глубокий оттенок (тёмно-синий, тёмно-красный и т.д.) */
-:root[data-theme="dark"][data-accent="blue"]   { --bg: #0b1226; --card: #131b36; --border: #243055; --primary: #6c8cff; --heading: #8da4ff; --soft: #1b2750; --header-bg: #1e3a8a; }
-:root[data-theme="dark"][data-accent="red"]    { --bg: #1a0b0e; --card: #261216; --border: #4a2229; --primary: #ff6b6b; --heading: #ff8f8f; --soft: #3a181e; --header-bg: #7f1d1d; }
-:root[data-theme="dark"][data-accent="green"]  { --bg: #0a1710; --card: #11241a; --border: #1f4030; --primary: #4cc777; --heading: #74d99a; --soft: #17352a; --header-bg: #166534; }
-:root[data-theme="dark"][data-accent="purple"] { --bg: #130d24; --card: #1c1433; --border: #382a5e; --primary: #a78bfa; --heading: #c0a9ff; --soft: #2a1f4d; --header-bg: #4c1d95; }
-:root[data-theme="dark"][data-accent="orange"] { --bg: #1c1008; --card: #2a1a0e; --border: #52331b; --primary: #ff9142; --heading: #ffb074; --soft: #3d2512; --header-bg: #9a3412; }
-:root[data-theme="dark"][data-accent="teal"]   { --bg: #071a1d; --card: #0e2a2f; --border: #1c4a52; --primary: #3cc9dc; --heading: #6ddbe9; --soft: #12393f; --header-bg: #115e69; }
+/* Глубокая насыщенная шапка (тёмно-синий, тёмно-красный и т.д.) и яркие акценты */
+:root[data-theme="dark"][data-accent="blue"]   { --primary: #3b82f6; --heading: #93c5fd; --header-bg: #1d4ed8; }
+:root[data-theme="dark"][data-accent="red"]    { --primary: #ef4444; --heading: #fca5a5; --header-bg: #b91c1c; }
+:root[data-theme="dark"][data-accent="green"]  { --primary: #22c55e; --heading: #86efac; --header-bg: #15803d; }
+:root[data-theme="dark"][data-accent="purple"] { --primary: #8b5cf6; --heading: #c4b5fd; --header-bg: #6d28d9; }
+:root[data-theme="dark"][data-accent="orange"] { --primary: #f97316; --heading: #fdba74; --header-bg: #c2410c; }
+:root[data-theme="dark"][data-accent="teal"]   { --primary: #14b8a6; --heading: #5eead4; --header-bg: #0f766e; }
 
 /* =========================================================
    Основа
@@ -468,3 +472,12 @@ small.muted { font-size: 0.8rem; }
 @media (max-width: 640px) {
   .row-2 { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* =========================================================
+   Подтверждение email
+   ========================================================= */
+.auth-title { font-size: 1.25rem; color: var(--heading); margin-bottom: 10px; }
+.auth-card p { margin-bottom: 8px; }
+.small { font-size: 0.85rem; }
+
+#verify-box { margin-top: 22px; }

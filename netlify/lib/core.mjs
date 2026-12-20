@@ -1,8 +1,9 @@
-// core.mjs — логика API «Jadval»: регистрация, вход, выход, настройки.
-// Не зависит от Netlify: принимает функцию sql (tagged template), поэтому её можно проверять отдельно.
+// core.mjs — логика API «Jadval»: регистрация с подтверждением email, вход, выход, настройки.
+// Не зависит от Netlify: принимает функцию sql (tagged template) и функцию sendMail, поэтому её можно проверять отдельно.
 
 import crypto from "node:crypto";
 import { promisify } from "node:util";
+import { verificationEmail } from "./emails.mjs";
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -88,7 +89,7 @@ const publicUser = (u) => ({ first_name: u.first_name, last_name: u.last_name, e
 
 /* ---------- API ---------- */
 
-export function createApi(sql) {
+export function createApi(sql, { sendMail = null, siteUrl = "" } = {}) {
   async function currentUser(request) {
     const token = readCookie(request, "session");
     if (!token || token.length > 200) return null;
@@ -122,6 +123,29 @@ export function createApi(sql) {
     return token;
   }
 
+  // Письма не чаще одного в минуту на один аккаунт
+  async function sentRecently(userId) {
+    const rows = await sql`
+      SELECT 1 FROM email_tokens
+      WHERE user_id = ${userId} AND created_at > now() - interval '60 seconds'`;
+    return rows.length > 0;
+  }
+
+  // Создаёт новый одноразовый токен (старые отменяются) и отправляет письмо со ссылкой
+  async function sendVerification(user, lang, request) {
+    await sql`DELETE FROM email_tokens WHERE expires_at <= now()`;
+    await sql`DELETE FROM email_tokens WHERE user_id = ${user.id}`;
+    const token = crypto.randomBytes(32).toString("base64url");
+    await sql`
+      INSERT INTO email_tokens (token_hash, user_id, expires_at)
+      VALUES (${sha256(token)}, ${user.id}, now() + interval '24 hours')`;
+    const origin = siteUrl || new URL(request.url).origin;
+    const mail = verificationEmail({
+      lang, firstName: user.first_name, link: `${origin}/verify.html?token=${token}`
+    });
+    await sendMail({ to: user.email, ...mail });
+  }
+
   const routes = {
     "GET /api/me": async (request) => {
       const user = await currentUser(request);
@@ -130,6 +154,7 @@ export function createApi(sql) {
     },
 
     "POST /api/register": async (request) => {
+      if (!sendMail) return fail(503, "mail_not_configured");
       const data = await readJson(request);
       const first = cleanName(data.first_name);
       const last = cleanName(data.last_name);
@@ -139,20 +164,73 @@ export function createApi(sql) {
       if (email.length > 254 || !EMAIL_RE.test(email)) return fail(400, "invalid_email");
       if (typeof password !== "string" || password.length < 8 || password.length > 128) return fail(400, "weak_password");
 
+      const existing = (await sql`SELECT id, email_verified_at FROM users WHERE email = ${email}`)[0];
+      if (existing && existing.email_verified_at) return fail(409, "user_exists");
+      if (existing && (await sentRecently(existing.id))) return fail(429, "too_many");
+
       const salt = crypto.randomBytes(16).toString("hex");
       const hash = await hashPassword(password, salt);
+      // Если email уже занят неподтверждённым аккаунтом, он перезаписывается новыми данными.
       const rows = await sql`
         INSERT INTO users (first_name, last_name, email, pw_salt, pw_hash)
         VALUES (${first}, ${last}, ${email}, ${salt}, ${hash})
-        ON CONFLICT (email) DO NOTHING
+        ON CONFLICT (email) DO UPDATE SET
+          first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
+          pw_salt = EXCLUDED.pw_salt, pw_hash = EXCLUDED.pw_hash
+        WHERE users.email_verified_at IS NULL
         RETURNING id`;
       if (!rows.length) return fail(409, "user_exists");
 
       const userId = rows[0].id;
       const settings = cleanSettings(data.settings);
       await saveSettings(userId, settings);
-      const token = await startSession(userId);
-      return json(200, { user: { first_name: first, last_name: last, email }, settings }, sessionCookie(token));
+      try {
+        await sendVerification({ id: userId, first_name: first, email }, settings.lang, request);
+      } catch (err) {
+        console.error("Mail error:", err);
+        await sql`DELETE FROM users WHERE id = ${userId}`;
+        return fail(502, "mail_failed");
+      }
+      return json(200, { needs_verification: true, email });
+    },
+
+    "POST /api/verify": async (request) => {
+      const data = await readJson(request);
+      const token = data.token;
+      if (typeof token !== "string" || token.length < 20 || token.length > 200) return fail(400, "invalid_token");
+      // Токен одноразовый: удаляем и проверяем срок одним запросом
+      const rows = await sql`
+        DELETE FROM email_tokens
+        WHERE token_hash = ${sha256(token)} AND expires_at > now()
+        RETURNING user_id`;
+      if (!rows.length) return fail(400, "invalid_token");
+
+      const userId = rows[0].user_id;
+      await sql`UPDATE users SET email_verified_at = now() WHERE id = ${userId} AND email_verified_at IS NULL`;
+      const user = (await sql`SELECT id, first_name, last_name, email FROM users WHERE id = ${userId}`)[0];
+      const sessionToken = await startSession(userId);
+      return json(200, { user: publicUser(user), settings: await readSettings(userId) }, sessionCookie(sessionToken));
+    },
+
+    "POST /api/resend": async (request) => {
+      if (!sendMail) return fail(503, "mail_not_configured");
+      const data = await readJson(request);
+      const email = cleanEmail(data.email);
+      if (!email || email.length > 254 || !EMAIL_RE.test(email)) return fail(400, "invalid_email");
+
+      const user = (await sql`SELECT id, first_name, email, email_verified_at FROM users WHERE email = ${email}`)[0];
+      // Для неизвестных и уже подтверждённых адресов отвечаем так же, чтобы не раскрывать, кто зарегистрирован
+      if (user && !user.email_verified_at) {
+        if (await sentRecently(user.id)) return fail(429, "too_many");
+        const { lang } = await readSettings(user.id);
+        try {
+          await sendVerification(user, lang, request);
+        } catch (err) {
+          console.error("Mail error:", err);
+          return fail(502, "mail_failed");
+        }
+      }
+      return json(200, { ok: true });
     },
 
     "POST /api/login": async (request) => {
@@ -162,11 +240,14 @@ export function createApi(sql) {
       if (!email || email.length > 254 || typeof password !== "string" || password.length > 128) {
         return fail(401, "bad_credentials");
       }
-      const rows = await sql`SELECT id, first_name, last_name, email, pw_salt, pw_hash FROM users WHERE email = ${email}`;
+      const rows = await sql`
+        SELECT id, first_name, last_name, email, pw_salt, pw_hash, email_verified_at
+        FROM users WHERE email = ${email}`;
       const user = rows[0];
       // Хэш считаем всегда, чтобы время ответа не выдавало, есть ли такой email.
       const hash = await hashPassword(password, user ? user.pw_salt : DUMMY_SALT);
       if (!user || !safeEqualHex(hash, user.pw_hash)) return fail(401, "bad_credentials");
+      if (!user.email_verified_at) return fail(403, "email_not_verified");
 
       const token = await startSession(user.id);
       return json(200, { user: publicUser(user), settings: await readSettings(user.id) }, sessionCookie(token));

@@ -10,12 +10,12 @@
 
   // Цвета для кружков выбора: [светлая тема, тёмная тема]
   const ACCENT_COLORS = {
-    blue:   { light: "#3b5bdb", dark: "#1e3a8a" },
-    red:    { light: "#e03131", dark: "#7f1d1d" },
-    green:  { light: "#2f9e44", dark: "#166534" },
-    purple: { light: "#7048e8", dark: "#4c1d95" },
-    orange: { light: "#f76707", dark: "#9a3412" },
-    teal:   { light: "#0c8599", dark: "#115e69" }
+    blue:   { light: "#2563eb", dark: "#3b82f6" },
+    red:    { light: "#dc2626", dark: "#ef4444" },
+    green:  { light: "#16a34a", dark: "#22c55e" },
+    purple: { light: "#7c3aed", dark: "#8b5cf6" },
+    orange: { light: "#ea580c", dark: "#f97316" },
+    teal:   { light: "#0d9488", dark: "#14b8a6" }
   };
 
   const BELLS = ["08:00–08:45", "08:55–09:40", "09:50–10:35", "10:55–11:40", "11:50–12:35", "12:45–13:30"];
@@ -110,7 +110,25 @@
       "btn.login": "Kirish",
       "btn.register": "Ro'yxatdan o'tish",
       "auth.logged": (name) => "Salom, " + name + "! Siz tizimga kirdingiz.",
-      "btn.to_schedule": "Jadvalga o'tish"
+      "btn.to_schedule": "Jadvalga o'tish",
+
+      "title.verify": "Jadval — Emailni tasdiqlash",
+      "verify.title": "Emailni tasdiqlash",
+      "verify.loading": "Tekshirilmoqda…",
+      "verify.ok": "Email tasdiqlandi! Siz tizimga kirdingiz.",
+      "verify.fail_hint": "Kirish sahifasiga o'ting va xatni qayta yuboring.",
+      "check.title": "Emailni tasdiqlang",
+      "check.sent": (email) => "Biz " + email + " manziliga xat yubordik. Akkauntni faollashtirish uchun xatdagi havolani bosing.",
+      "check.unverified": (email) => "Bu akkaunt hali tasdiqlanmagan. Tasdiqlash havolasi " + email + " manziliga yuborilgan. Xat kelmadimi? Uni qayta yuboring.",
+      "check.spam": "Xat kelmasa, «Spam» papkasini tekshiring.",
+      "check.resent": "Xat yuborildi",
+      "btn.resend": "Xatni qayta yuborish",
+      "btn.back": "Orqaga",
+      "err.too_many": "Juda ko'p urinish. Bir daqiqadan keyin qayta urinib ko'ring.",
+      "err.mail_failed": "Xatni yuborib bo'lmadi. Keyinroq qayta urinib ko'ring.",
+      "err.mail_not_configured": "Pochta xizmati hali sozlanmagan.",
+      "err.invalid_token": "Havola yaroqsiz yoki muddati o'tgan.",
+      "err.email_not_verified": "Email hali tasdiqlanmagan."
     },
 
     ru: {
@@ -202,7 +220,25 @@
       "btn.login": "Войти",
       "btn.register": "Зарегистрироваться",
       "auth.logged": (name) => "Здравствуйте, " + name + "! Вы вошли в аккаунт.",
-      "btn.to_schedule": "К расписанию"
+      "btn.to_schedule": "К расписанию",
+
+      "title.verify": "Jadval — Подтверждение email",
+      "verify.title": "Подтверждение email",
+      "verify.loading": "Проверяем…",
+      "verify.ok": "Email подтверждён! Вы вошли в аккаунт.",
+      "verify.fail_hint": "Перейдите на страницу входа и отправьте письмо ещё раз.",
+      "check.title": "Подтвердите email",
+      "check.sent": (email) => "Мы отправили письмо на " + email + ". Нажмите на ссылку в письме, чтобы активировать аккаунт.",
+      "check.unverified": (email) => "Этот аккаунт ещё не подтверждён. Ссылка отправлена на " + email + ". Письмо не пришло? Отправьте его ещё раз.",
+      "check.spam": "Если письма нет, проверьте папку «Спам».",
+      "check.resent": "Письмо отправлено",
+      "btn.resend": "Отправить письмо ещё раз",
+      "btn.back": "Назад",
+      "err.too_many": "Слишком много попыток. Подождите минуту и попробуйте снова.",
+      "err.mail_failed": "Не удалось отправить письмо. Попробуйте позже.",
+      "err.mail_not_configured": "Почтовый сервис ещё не настроен.",
+      "err.invalid_token": "Ссылка недействительна или устарела.",
+      "err.email_not_verified": "Email ещё не подтверждён."
     }
   };
 
@@ -519,8 +555,11 @@
      ========================================================= */
   function loginPage() {
     const box = $("#auth-box");
-    let mode = "login";
+    let view = "login";          // login | register | check
+    let checkEmail = "";
+    let checkReason = "sent";    // sent (после регистрации) | unverified (вход без подтверждения)
     let errorCode = null;
+    let resending = false;
 
     function showError() {
       const el = $("#auth-error");
@@ -547,7 +586,22 @@
         translate(box);
         return;
       }
-      const reg = mode === "register";
+      if (view === "check") {
+        box.innerHTML =
+          '<div class="auth-card">' +
+            '<h2 class="auth-title" data-i18n="check.title"></h2>' +
+            "<p>" + esc(t(checkReason === "sent" ? "check.sent" : "check.unverified", checkEmail)) + "</p>" +
+            '<p class="muted small" data-i18n="check.spam"></p>' +
+            '<div class="error-msg" id="auth-error" role="alert" hidden></div>' +
+            '<div class="btn-row">' +
+              '<button type="button" class="btn" id="resend-btn" data-i18n="btn.resend"></button>' +
+              '<button type="button" class="btn btn-ghost" id="back-btn" data-i18n="btn.back"></button>' +
+            "</div></div>";
+        translate(box);
+        showError();
+        return;
+      }
+      const reg = view === "register";
       box.innerHTML =
         '<div class="auth-card">' +
           '<div class="tabs" role="tablist">' +
@@ -576,14 +630,32 @@
       showError();
     }
 
-    box.addEventListener("click", (e) => {
+    box.addEventListener("click", async (e) => {
       const tab = e.target.closest("[data-mode]");
-      if (tab && tab.dataset.mode !== mode) {
-        mode = tab.dataset.mode;
+      if (tab && tab.dataset.mode !== view) {
+        view = tab.dataset.mode;
         errorCode = null;
         draw();
       }
       if (e.target.closest("#logout-btn-2")) logout();
+      if (e.target.closest("#back-btn")) {
+        view = "login";
+        errorCode = null;
+        draw();
+      }
+      if (e.target.closest("#resend-btn") && !resending) {
+        resending = true;
+        errorCode = null;
+        showError();
+        try {
+          await api("/api/resend", { method: "POST", body: { email: checkEmail } });
+          toast(t("check.resent"));
+        } catch (err) {
+          errorCode = err.code;
+          showError();
+        }
+        resending = false;
+      }
     });
 
     box.addEventListener("submit", async (e) => {
@@ -592,16 +664,26 @@
       const email = f.email.value.trim();
       const password = f.password.value;
       const btn = e.target.querySelector('button[type="submit"]');
-      if (mode === "register" && password !== f.password2.value) {
+      const reg = view === "register";
+      if (reg && password !== f.password2.value) {
         errorCode = "mismatch";
         return showError();
       }
       btn.disabled = true;
       try {
-        const body = mode === "register"
+        const body = reg
           ? { first_name: f.first_name.value, last_name: f.last_name.value, email, password, settings: prefs }
           : { email, password };
-        const data = await api("/api/" + mode, { method: "POST", body });
+        const data = await api("/api/" + view, { method: "POST", body });
+        if (data.needs_verification) {
+          // Аккаунт создан, осталось подтвердить email по письму
+          checkEmail = data.email;
+          checkReason = "sent";
+          view = "check";
+          errorCode = null;
+          draw();
+          return;
+        }
         user = data.user;
         if (data.settings) {
           prefs = sanitize(data.settings);
@@ -614,6 +696,14 @@
         renderFooter();
         setTimeout(() => { location.href = "index.html"; }, 450);
       } catch (err) {
+        if (err.code === "email_not_verified") {
+          checkEmail = email;
+          checkReason = "unverified";
+          view = "check";
+          errorCode = null;
+          draw();
+          return;
+        }
         errorCode = err.code;
         btn.disabled = false;
         showError();
@@ -622,9 +712,62 @@
 
     draw();
     return {
-      onLang() { translate(box); showError(); },
+      onLang() {
+        if (user || view === "check") draw();
+        else { translate(box); showError(); }
+      },
       onAuth() { draw(); }
     };
+  }
+
+  /* =========================================================
+     Страница подтверждения email (ссылка из письма)
+     ========================================================= */
+  function verifyPage() {
+    const box = $("#verify-box");
+    let state = "loading";       // loading | ok | fail
+    let failCode = "invalid_token";
+
+    function draw() {
+      let html;
+      if (state === "loading") {
+        html = '<p class="hint" data-i18n="verify.loading"></p>';
+      } else if (state === "ok") {
+        html = '<div class="auth-card"><p><strong>' + esc(t("verify.ok")) + "</strong></p>" +
+          '<div class="btn-row"><a class="btn" href="index.html" data-i18n="btn.to_schedule"></a></div></div>';
+      } else {
+        html = '<div class="auth-card"><div class="error-msg">' + esc(t("err." + failCode)) + "</div>" +
+          '<p class="muted" data-i18n="verify.fail_hint"></p>' +
+          '<div class="btn-row"><a class="btn" href="login.html" data-i18n="auth.login"></a></div></div>';
+      }
+      box.innerHTML = html;
+      translate(box);
+    }
+
+    (async function init() {
+      draw();
+      const token = new URLSearchParams(location.search).get("token");
+      if (!token) { state = "fail"; draw(); return; }
+      try {
+        const data = await api("/api/verify", { method: "POST", body: { token } });
+        user = data.user;
+        prefs = sanitize(data.settings);
+        saveLocal();
+        applyPrefs();
+        renderHeader();
+        renderFooter();
+        translate();
+        state = "ok";
+        draw();
+        setTimeout(() => { location.href = "index.html"; }, 1800);
+      } catch (err) {
+        failCode = err.code === "network" || err.code === "server" ? err.code : "invalid_token";
+        state = "fail";
+        draw();
+      }
+    })();
+
+    return { onLang: draw };
   }
 
   /* =========================================================
@@ -655,7 +798,7 @@
     renderFooter();
     translate();
 
-    const pages = { schedule: schedulePage, customize: customizePage, login: loginPage };
+    const pages = { schedule: schedulePage, customize: customizePage, login: loginPage, verify: verifyPage };
     const init = pages[document.body.dataset.page];
     if (init) controller = init();
   });
