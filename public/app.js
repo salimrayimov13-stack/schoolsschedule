@@ -23,13 +23,11 @@
   const I18N = {
     uz: {
       "nav.schedule": "Jadval",
-      "nav.customize": "Moslashtirish",
       "auth.login": "Kirish",
       "auth.register": "Ro'yxatdan o'tish",
       "auth.logout": "Chiqish",
       "footer.text": () => "© " + new Date().getFullYear() + " Jadval. Barcha huquqlar himoyalangan.",
       "title.schedule": "Jadval — Dars jadvali",
-      "title.customize": "Jadval — Moslashtirish",
       "title.login": "Jadval — Kirish",
 
       "err.network": "Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
@@ -113,6 +111,23 @@
       "btn.to_schedule": "Jadvalga o'tish",
 
       "title.verify": "Jadval — Emailni tasdiqlash",
+      "nav.profile": "Profil",
+      "title.profile": "Jadval — Profil",
+      "profile.title": "Profil",
+      "profile.subtitle": "Ma'lumotlaringiz, parolingiz va saytning ko'rinishi.",
+      "profile.account": "Ma'lumotlar",
+      "profile.password": "Parolni o'zgartirish",
+      "profile.change_password": "Parolni o'zgartirish",
+      "profile.save": "Saqlash",
+      "profile.saved": "Saqlandi",
+      "profile.password_changed": "Parol o'zgartirildi. Boshqa qurilmalarda qaytadan kirish kerak bo'ladi.",
+      "profile.email_note": "Emailni o'zgartirib bo'lmaydi.",
+      "profile.login_needed": "Ism va parolni o'zgartirish uchun tizimga kiring.",
+      "field.current_password": "Joriy parol",
+      "field.new_password": "Yangi parol",
+      "field.new_password2": "Yangi parolni takrorlang",
+      "err.wrong_password": "Joriy parol noto'g'ri.",
+      "err.same_password": "Yangi parol joriy paroldan farq qilishi kerak.",
       "verify.title": "Emailni tasdiqlash",
       "verify.loading": "Tekshirilmoqda…",
       "verify.ok": "Email tasdiqlandi! Siz tizimga kirdingiz.",
@@ -133,13 +148,11 @@
 
     ru: {
       "nav.schedule": "Jadval",
-      "nav.customize": "Кастомизация",
       "auth.login": "Войти",
       "auth.register": "Регистрация",
       "auth.logout": "Выйти",
       "footer.text": () => "© " + new Date().getFullYear() + " Jadval. Все права защищены.",
       "title.schedule": "Jadval — Расписание",
-      "title.customize": "Jadval — Кастомизация",
       "title.login": "Jadval — Вход",
 
       "err.network": "Не удалось подключиться к серверу. Проверьте интернет и попробуйте ещё раз.",
@@ -223,6 +236,23 @@
       "btn.to_schedule": "К расписанию",
 
       "title.verify": "Jadval — Подтверждение email",
+      "nav.profile": "Профиль",
+      "title.profile": "Jadval — Профиль",
+      "profile.title": "Профиль",
+      "profile.subtitle": "Ваши данные, пароль и внешний вид сайта.",
+      "profile.account": "Данные",
+      "profile.password": "Смена пароля",
+      "profile.change_password": "Сменить пароль",
+      "profile.save": "Сохранить",
+      "profile.saved": "Сохранено",
+      "profile.password_changed": "Пароль изменён. На других устройствах нужно будет войти заново.",
+      "profile.email_note": "Email изменить нельзя.",
+      "profile.login_needed": "Чтобы менять имя и пароль, войдите в аккаунт.",
+      "field.current_password": "Текущий пароль",
+      "field.new_password": "Новый пароль",
+      "field.new_password2": "Повторите новый пароль",
+      "err.wrong_password": "Текущий пароль неверен.",
+      "err.same_password": "Новый пароль должен отличаться от текущего.",
       "verify.title": "Подтверждение email",
       "verify.loading": "Проверяем…",
       "verify.ok": "Email подтверждён! Вы вошли в аккаунт.",
@@ -353,7 +383,7 @@
         '<a class="logo" href="index.html"><span class="logo-name">Jadval</span><span class="logo-by">by Error404</span></a>' +
         '<nav class="menu">' +
           '<a href="index.html" class="' + (page === "schedule" ? "active" : "") + '" data-i18n="nav.schedule"></a>' +
-          '<a href="customize.html" class="' + (page === "customize" ? "active" : "") + '" data-i18n="nav.customize"></a>' +
+          '<a href="profile.html" class="' + (page === "profile" ? "active" : "") + '" data-i18n="nav.profile"></a>' +
         '</nav>' +
         '<div class="header-tools">' +
           '<div class="lang-switch" role="group" aria-label="Language">' +
@@ -499,15 +529,68 @@
   }
 
   /* =========================================================
-     Страница «Кастомизация»
+     Страница «Профиль»: имя, фамилия, пароль и кастомизация
      ========================================================= */
-  function customizePage() {
+  function profilePage() {
+    const accountBox = $("#account-box");
     const themeBox = $("#theme-options");
     const accentBox = $("#accent-options");
     const langBox = $("#lang-options");
     const note = $("#save-note");
 
-    function draw() {
+    function setMsg(id, kind, text) {
+      const el = $("#" + id);
+      if (!el) return;
+      el.className = "form-msg " + kind;
+      el.textContent = text;
+    }
+
+    // Блоки «Данные» и «Пароль» (только для вошедших пользователей)
+    function drawAccount() {
+      if (!user) {
+        accountBox.innerHTML =
+          '<section class="panel"><p>' + esc(t("profile.login_needed")) + ' <a href="login.html">' +
+          esc(t("auth.login")) + "</a></p></section>";
+        return;
+      }
+      accountBox.innerHTML =
+        '<section class="panel">' +
+          '<h2 data-i18n="profile.account"></h2>' +
+          '<form id="name-form" novalidate>' +
+            '<div class="row-2">' +
+              '<div class="field"><label for="p-first" data-i18n="field.first_name"></label>' +
+                '<input id="p-first" name="first_name" autocomplete="given-name" maxlength="50" required value="' + esc(user.first_name) + '"></div>' +
+              '<div class="field"><label for="p-last" data-i18n="field.last_name"></label>' +
+                '<input id="p-last" name="last_name" autocomplete="family-name" maxlength="50" required value="' + esc(user.last_name) + '"></div>' +
+            "</div>" +
+            '<div class="field"><label for="p-email" data-i18n="field.email"></label>' +
+              '<input id="p-email" name="email" type="email" readonly value="' + esc(user.email) + '">' +
+              '<small class="muted" data-i18n="profile.email_note"></small></div>' +
+            '<div class="form-msg" id="name-msg" role="status"></div>' +
+            '<button type="submit" class="btn" data-i18n="profile.save"></button>' +
+          "</form>" +
+        "</section>" +
+        '<section class="panel">' +
+          '<h2 data-i18n="profile.password"></h2>' +
+          '<form id="pass-form" novalidate>' +
+            '<div class="field"><label for="p-cur" data-i18n="field.current_password"></label>' +
+              '<input id="p-cur" name="current_password" type="password" autocomplete="current-password" maxlength="128" required></div>' +
+            '<div class="row-2">' +
+              '<div class="field"><label for="p-new" data-i18n="field.new_password"></label>' +
+                '<input id="p-new" name="new_password" type="password" autocomplete="new-password" maxlength="128" required>' +
+                '<small class="muted" data-i18n="hint.password"></small></div>' +
+              '<div class="field"><label for="p-new2" data-i18n="field.new_password2"></label>' +
+                '<input id="p-new2" name="new_password2" type="password" autocomplete="new-password" maxlength="128" required></div>' +
+            "</div>" +
+            '<div class="form-msg" id="pass-msg" role="status"></div>' +
+            '<button type="submit" class="btn" data-i18n="profile.change_password"></button>' +
+          "</form>" +
+        "</section>";
+      translate(accountBox);
+    }
+
+    // Блоки кастомизации: тема, цвет, язык
+    function drawLook() {
       themeBox.innerHTML = ["light", "dark"].map((th) =>
         '<button type="button" class="theme-option" data-theme-choice="' + th + '" aria-pressed="' + (prefs.theme === th) + '">' +
           '<span class="theme-preview preview-' + th + '"><i></i><i></i><i></i></span>' +
@@ -530,24 +613,74 @@
         : esc(t("note.guest")) + ' <a href="login.html">' + esc(t("auth.login")) + "</a>";
     }
 
-    $("#custom-box").addEventListener("click", (e) => {
+    $("#profile-box").addEventListener("click", (e) => {
       const themeBtn = e.target.closest("[data-theme-choice]");
       const accentBtn = e.target.closest("[data-accent-choice]");
       const langBtn = e.target.closest("[data-lang-choice]");
       if (themeBtn) {
         prefs.theme = themeBtn.dataset.themeChoice;
-        applyPrefs(); draw(); savePrefs();
+        applyPrefs(); drawLook(); savePrefs();
       } else if (accentBtn) {
         prefs.accent = accentBtn.dataset.accentChoice;
-        applyPrefs(); draw(); savePrefs();
+        applyPrefs(); drawLook(); savePrefs();
       } else if (langBtn) {
         setLang(langBtn.dataset.langChoice);
         savePrefs();
       }
     });
 
-    draw();
-    return { onLang: draw, onAuth: draw };
+    accountBox.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const f = form.elements;
+      const btn = form.querySelector('button[type="submit"]');
+
+      if (form.id === "name-form") {
+        btn.disabled = true;
+        try {
+          const data = await api("/api/profile", {
+            method: "POST",
+            body: { first_name: f.first_name.value, last_name: f.last_name.value }
+          });
+          user = data.user;
+          f.first_name.value = user.first_name;
+          f.last_name.value = user.last_name;
+          renderHeader();
+          setMsg("name-msg", "ok", t("profile.saved"));
+        } catch (err) {
+          setMsg("name-msg", "error", t("err." + err.code));
+        }
+        btn.disabled = false;
+      }
+
+      if (form.id === "pass-form") {
+        if (f.new_password.value !== f.new_password2.value) {
+          return setMsg("pass-msg", "error", t("err.mismatch"));
+        }
+        btn.disabled = true;
+        try {
+          await api("/api/password", {
+            method: "POST",
+            body: { current_password: f.current_password.value, new_password: f.new_password.value }
+          });
+          form.reset();
+          setMsg("pass-msg", "ok", t("profile.password_changed"));
+        } catch (err) {
+          setMsg("pass-msg", "error", t("err." + err.code));
+        }
+        btn.disabled = false;
+      }
+    });
+
+    drawAccount();
+    drawLook();
+    return {
+      onLang() {
+        if (user) translate(accountBox); else drawAccount();
+        drawLook();
+      },
+      onAuth() { drawAccount(); drawLook(); }
+    };
   }
 
   /* =========================================================
@@ -798,7 +931,7 @@
     renderFooter();
     translate();
 
-    const pages = { schedule: schedulePage, customize: customizePage, login: loginPage, verify: verifyPage };
+    const pages = { schedule: schedulePage, profile: profilePage, login: loginPage, verify: verifyPage };
     const init = pages[document.body.dataset.page];
     if (init) controller = init();
   });

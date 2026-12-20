@@ -253,6 +253,40 @@ export function createApi(sql, { sendMail = null, siteUrl = "" } = {}) {
       return json(200, { user: publicUser(user), settings: await readSettings(user.id) }, sessionCookie(token));
     },
 
+    "POST /api/profile": async (request) => {
+      const user = await currentUser(request);
+      if (!user) return fail(401, "unauthorized");
+      const data = await readJson(request);
+      const first = cleanName(data.first_name);
+      const last = cleanName(data.last_name);
+      if (!NAME_RE.test(first) || !NAME_RE.test(last)) return fail(400, "invalid_name");
+      await sql`UPDATE users SET first_name = ${first}, last_name = ${last} WHERE id = ${user.id}`;
+      return json(200, { user: { first_name: first, last_name: last, email: user.email } });
+    },
+
+    "POST /api/password": async (request) => {
+      const user = await currentUser(request);
+      if (!user) return fail(401, "unauthorized");
+      const data = await readJson(request);
+      const current = data.current_password;
+      const next = data.new_password;
+      if (typeof current !== "string" || current.length === 0 || current.length > 128) return fail(400, "wrong_password");
+      if (typeof next !== "string" || next.length < 8 || next.length > 128) return fail(400, "weak_password");
+
+      // Сначала проверяем старый пароль
+      const row = (await sql`SELECT pw_salt, pw_hash FROM users WHERE id = ${user.id}`)[0];
+      const ok = safeEqualHex(await hashPassword(current, row.pw_salt), row.pw_hash);
+      if (!ok) return fail(400, "wrong_password");
+      if (next === current) return fail(400, "same_password");
+
+      const salt = crypto.randomBytes(16).toString("hex");
+      const hash = await hashPassword(next, salt);
+      await sql`UPDATE users SET pw_salt = ${salt}, pw_hash = ${hash} WHERE id = ${user.id}`;
+      // На всех других устройствах придётся войти заново с новым паролем; текущий вход сохраняется
+      await sql`DELETE FROM sessions WHERE user_id = ${user.id} AND token_hash <> ${sha256(readCookie(request, "session"))}`;
+      return json(200, { ok: true });
+    },
+
     "POST /api/logout": async (request) => {
       const token = readCookie(request, "session");
       if (token && token.length <= 200) await sql`DELETE FROM sessions WHERE token_hash = ${sha256(token)}`;
